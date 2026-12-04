@@ -275,6 +275,10 @@ export function EmployeeForm({
     hasEmail &&
     watchedEmail.trim().toLowerCase() !== currentEmail.toLowerCase()
   const hasLoginAccount = !!employee?.userId
+  // SP-629 : un employe actif sans compte est invite des que son email est
+  // enregistre. Desactive, il ne l'est pas : ne rien lui promettre.
+  const willInviteOnSave =
+    isEditing && !hasLoginAccount && employee?.isActive !== false
 
   // Role label pour l'encart
   const roleLabel =
@@ -495,9 +499,17 @@ export function EmployeeForm({
                       />
                     </FormControl>
                   </div>
-                  {isEditing && !emailWillChange && (
+                  {isEditing && !emailWillChange && !willInviteOnSave && (
                     <FormDescription>
                       Sert de contact RH et d&apos;identifiant de connexion.
+                    </FormDescription>
+                  )}
+                  {/* SP-629 : sans compte, l'email est ce qui ouvre l'acces */}
+                  {isEditing && !emailWillChange && willInviteOnSave && (
+                    <FormDescription>
+                      {currentEmail
+                        ? `Pas encore de compte : enregistrer la fiche enverra une invitation à ${currentEmail}.`
+                        : `Pas encore de compte : ${watchedFirstName || 'ce collaborateur'} ne voit pas ses plannings. Renseignez son email pour lui envoyer une invitation.`}
                     </FormDescription>
                   )}
                   {isEditing && emailWillChange && (
@@ -510,7 +522,9 @@ export function EmployeeForm({
                           ? isAccountActivated
                             ? `Un email de confirmation sera envoyé à cette nouvelle adresse. ${watchedFirstName || 'Le collaborateur'} devra cliquer sur le lien pour l'utiliser ; d'ici là, son ancienne adresse reste son identifiant de connexion.`
                             : `Le compte n'ayant jamais été activé, l'adresse sera remplacée immédiatement et une nouvelle invitation partira vers ${watchedEmail}. L'ancien lien d'activation cessera de fonctionner.`
-                          : 'Cet employé n’a pas encore de compte de connexion : seul son contact RH est modifié.'}
+                          : willInviteOnSave
+                            ? `Cet employé n’a pas encore de compte : une invitation partira vers ${watchedEmail} pour qu’il consulte ses plannings.`
+                            : 'Cet employé est désactivé : seul son contact RH est modifié, aucune invitation ne part.'}
                       </p>
                     </div>
                   )}
