@@ -1223,6 +1223,9 @@ export async function updateEmployee(
     // Revalide le cache Next.js + Redis (SP-480)
     revalidatePath('/app/dashboard/employees')
     revalidatePath(`/app/dashboard/employees/${id}`)
+    // SP-629 : l'etape « Partager » de la checklist depend de cette action
+    revalidatePath('/app/manager/dashboard')
+    revalidatePath('/app/director/dashboard')
     invalidateDashboardCache(existing.companyId).catch(console.error)
     invalidateEmployeesCache(existing.companyId).catch(console.error)
 
