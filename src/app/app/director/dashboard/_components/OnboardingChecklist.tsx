@@ -26,15 +26,14 @@ export interface OnboardingChecklistProps {
   hasTeam: boolean
   /** Au moins un employé créé */
   hasEmployee: boolean
-  /** Au moins un planning créé */
+  /** Au moins un créneau confirmé, les brouillons ne comptent pas (SP-629) */
   hasSchedule: boolean
   /**
-   * Profil du directeur complété : photo, poste et date d'embauche renseignés.
-   * Ces champs ne sont pas demandés à l'inscription (formulaire déjà long,
-   * chaque champ supplémentaire coûte en conversion), la checklist les
-   * rattrape une fois le compte créé.
+   * Au moins un employé, hors le dirigeant, voit son planning : compte actif
+   * ou invitation en attente (SP-629). Remplace l'étape profil, qui laissait
+   * croire la configuration finie quand personne n'avait accès.
    */
-  hasCompleteProfile: boolean
+  hasSharedPlanning: boolean
   /** Classes CSS additionnelles */
   className?: string
 }
@@ -52,7 +51,7 @@ export function OnboardingChecklist({
   hasTeam,
   hasEmployee,
   hasSchedule,
-  hasCompleteProfile,
+  hasSharedPlanning,
   className,
 }: OnboardingChecklistProps) {
   const [collapsed, setCollapsed] = useState(false)
@@ -83,22 +82,27 @@ export function OnboardingChecklist({
     },
     {
       key: 'schedule',
-      label: 'Créer votre premier planning',
-      description: 'Planifiez les horaires de votre équipe',
+      // Un brouillon ne coche pas l'etape : il reste invisible des employes
+      // (SP-629)
+      label: 'Publier votre premier planning',
+      description: 'Un créneau confirmé, visible par vos employés',
       done: hasSchedule,
       href: '/app/dashboard/schedules',
       ctaLabel: 'Planifier',
     },
     {
-      key: 'profile',
-      // Pointe vers /app/profile et non /app/profile/edit : la photo se change
-      // depuis l'en-tête du profil, les autres champs depuis le formulaire
-      // d'édition accessible juste en dessous.
-      label: 'Compléter votre profil',
-      description: 'Photo, poste et date d’embauche, quand vous le souhaitez',
-      done: hasCompleteProfile,
-      href: '/app/profile',
-      ctaLabel: 'Compléter',
+      // Sans email, un employe figure dans les plannings mais ne les voit
+      // jamais. Mesure du 4 decembre 2026 : sur 12 essais, 25 fiches sans
+      // compte, aucune avec un email, une seule invitation partie. L'etape
+      // profil qu'elle remplace laissait croire la configuration finie
+      // (SP-629).
+      key: 'share',
+      label: 'Partager le planning avec votre équipe',
+      description:
+        'Ajoutez l’email de vos employés : ils reçoivent une invitation et consultent leurs horaires',
+      done: hasSharedPlanning,
+      href: '/app/dashboard/employees',
+      ctaLabel: 'Inviter',
     },
   ]
 

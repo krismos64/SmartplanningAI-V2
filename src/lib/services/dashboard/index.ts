@@ -96,7 +96,11 @@ export {
 // Service Onboarding
 // ============================================================================
 
-export { countEmployeesBesidesUser } from './onboarding.service'
+export {
+  countEmployeesBesidesUser,
+  countEmployeesWithAccess,
+  countConfirmedSchedules,
+} from './onboarding.service'
 
 // ============================================================================
 // Service Admin
