@@ -2,7 +2,7 @@
 
 > **Tickets** : SP-345 (intégration Umami), SP-591 (tunnel de conversion)
 > **Statut** : ✅ Implémenté
-> **Dernière mise à jour** : 13 septembre 2026
+> **Dernière mise à jour** : 4 décembre 2026
 
 ## Vue d'ensemble
 
@@ -176,6 +176,20 @@ Deux lectures restent valables :
 Pour un volume de visite fiable, la source est la Search Console ou les
 journaux Nginx, jamais Umami.
 
+### Les étapes serveur antérieures au 4 décembre 2026 sont polluées par la CI
+
+Jusqu'au correctif du 4 décembre 2026, les E2E de la CI et de la nightly
+émettaient vers l'instance de production : `playwright.ci.config.ts` et
+`playwright.nightly.config.ts` lancent `npm run start`, donc `NODE_ENV`
+vaut `production`, et la configuration retombe sur le websiteId de
+production. Mesure du 4 décembre : 80 `funnel-first-schedule` depuis
+septembre pour 5 entreprises réelles, les autres aux heures exactes des
+runs, tous avec `accountAgeDays` à 0.
+
+Les données antérieures n'ont pas été nettoyées. Pour cette période,
+compter les étapes 4 à 6 en base de production (première équipe, premier
+collaborateur, premier créneau par entreprise), jamais dans Umami.
+
 ### Lire le tunnel
 
 ```bash
@@ -264,9 +278,11 @@ Deux précautions de lecture :
 
 ### Activation
 
-L'émission serveur est coupée hors production, un parcours de développement ou
-de test E2E polluerait le tunnel. `UMAMI_SERVER_TRACKING=1` la force depuis une
-machine de développement.
+L'émission serveur est coupée hors production, et en CI même sur un serveur
+de production (`CI=true`, posé par GitHub Actions) : un parcours de
+développement ou de test E2E polluerait le tunnel. Règle portée par
+`isServerTrackingEnabled` de `funnel-analytics.config.ts`, testée.
+`UMAMI_SERVER_TRACKING=1` la force depuis une machine de développement.
 
 ## Intégration RGPD
 

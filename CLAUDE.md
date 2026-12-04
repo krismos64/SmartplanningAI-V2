@@ -138,7 +138,9 @@ récente en début de session** donne l'état du projet plus vite que Jira.
   zéro session, la quasi-totalité des visiteurs refusant le consentement.
   Diviser une étape serveur par une étape navigateur donne donc un taux
   faussement excellent. Comparer les étapes 4 à 9 entre elles, ou suivre une
-  étape dans le temps. Détail dans `docs/analytics.md`
+  étape dans le temps. **Avant le 4 décembre 2026, les étapes serveur sont
+  polluées par la CI** (80 `funnel-first-schedule` pour 5 réels) : pour cette
+  période, compter en base. Détail dans `docs/analytics.md`
 
 ## DevOps
 
