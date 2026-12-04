@@ -314,7 +314,9 @@ export type UpdateEmployeeResult =
       emailChange?: {
         /** REINVITED : compte jamais active, adresse remplacee et invitation renvoyee */
         /** CONFIRMATION_SENT : compte actif, changement en attente de confirmation */
-        kind: 'REINVITED' | 'CONFIRMATION_SENT'
+        /** INVITED : aucun compte jusqu'ici, compte cree et invitation envoyee (SP-629) */
+        /** NOT_INVITED : fiche enregistree, invitation refusee, avec la raison (SP-629) */
+        kind: 'REINVITED' | 'CONFIRMATION_SENT' | 'INVITED' | 'NOT_INVITED'
         newEmail: string
         message: string
       }

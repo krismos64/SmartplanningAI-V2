@@ -1169,17 +1169,41 @@ export async function updateEmployee(
     // await (et non fire-and-forget) : le responsable doit savoir dans la
     // foulée si le collaborateur a encore une action à faire.
     let emailChangeInfo:
-      | {
-          kind: 'REINVITED' | 'CONFIRMATION_SENT'
-          newEmail: string
-          message: string
-        }
+      | NonNullable<
+          Extract<UpdateEmployeeResult, { success: true }>['emailChange']
+        >
       | undefined
 
-    if (emailHasChanged && normalizedEmail) {
-      const changeResult = await requestEmployeeEmailChange(id, normalizedEmail)
+    // SP-629 : une fiche sans compte dont l'email est renseigné reçoit son
+    // invitation, même si l'adresse n'a pas changé. C'est le cas d'une
+    // adresse saisie avant ce correctif, qui n'avait rien déclenché.
+    const emailToInvite = !existing.userId
+      ? normalizedEmail === undefined
+        ? (existing.email?.toLowerCase() ?? null)
+        : normalizedEmail
+      : null
 
-      if (changeResult.success && changeResult.outcome.kind !== 'NO_ACCOUNT') {
+    const emailToPropagate =
+      emailToInvite ?? (emailHasChanged ? normalizedEmail : null)
+
+    if (emailToPropagate) {
+      const changeResult = await requestEmployeeEmailChange(
+        id,
+        emailToPropagate
+      )
+
+      if (!changeResult.success && emailToInvite) {
+        // La fiche est enregistrée, l'invitation non : le dire, sinon le
+        // responsable croit son collaborateur invité
+        emailChangeInfo = {
+          kind: 'NOT_INVITED',
+          newEmail: emailToInvite,
+          message: `Fiche enregistrée, mais l'invitation n'a pas pu partir : ${changeResult.error}`,
+        }
+      } else if (
+        changeResult.success &&
+        changeResult.outcome.kind !== 'NO_ACCOUNT'
+      ) {
         const message = describeEmailChangeOutcome(changeResult.outcome)
         if (message) {
           emailChangeInfo = {
@@ -1199,6 +1223,9 @@ export async function updateEmployee(
     // Revalide le cache Next.js + Redis (SP-480)
     revalidatePath('/app/dashboard/employees')
     revalidatePath(`/app/dashboard/employees/${id}`)
+    // SP-629 : l'etape « Partager » de la checklist depend de cette action
+    revalidatePath('/app/manager/dashboard')
+    revalidatePath('/app/director/dashboard')
     invalidateDashboardCache(existing.companyId).catch(console.error)
     invalidateEmployeesCache(existing.companyId).catch(console.error)
 
@@ -1540,6 +1567,8 @@ export async function getEmployeesForSelect(): Promise<
       image?: string | null
       /** Equipe de rattachement, pour filtrer les lignes de la grille (SP-601) */
       teamId?: string | null
+      /** Compte de connexion lie : sans lui, l'employe ne voit pas ses plannings (SP-629) */
+      hasAccess: boolean
     }[]
   >
 > {
@@ -1587,6 +1616,7 @@ export async function getEmployeesForSelect(): Promise<
         lastName: true,
         weeklyHours: true,
         teamId: true,
+        userId: true,
         user: {
           select: {
             image: true,
@@ -1604,6 +1634,7 @@ export async function getEmployeesForSelect(): Promise<
       weeklyHours: emp.weeklyHours,
       teamId: emp.teamId,
       image: emp.user?.image ?? null,
+      hasAccess: emp.userId !== null,
     }))
 
     return {

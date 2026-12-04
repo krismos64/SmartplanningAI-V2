@@ -10,6 +10,7 @@
 
 'use client'
 
+import Link from 'next/link'
 import { Column, ColumnDef } from '@tanstack/react-table'
 import { format } from 'date-fns'
 import { fr } from 'date-fns/locale'
@@ -47,6 +48,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip'
 import type { EmployeeWithCounts } from '@/lib/validations/employee'
+import { getEmployeeAccessStatus } from '@/lib/utils/employee-access'
 import { formatPhoneDisplay } from '@/lib/validations/common'
 
 // ============================================================================
@@ -276,18 +278,15 @@ export function createEmployeeColumns(
       accessorKey: 'isActive',
       header: 'Statut',
       cell: ({ row }) => {
-        const { isActive, user } = row.original
-
-        // SP-578 : une invitation jamais activee se voit ici. Sans ce badge,
-        // un responsable croit son collaborateur operationnel alors que
-        // celui-ci n'a jamais pu se connecter, et le lien expire en 48 h.
-        const invitationPending = user ? user.isEmailVerified === false : false
+        const { isActive } = row.original
         const bounce = row.original.lastBounce
+        // Priorites dans getEmployeeAccessStatus (SP-578, SP-579, SP-629)
+        const access = getEmployeeAccessStatus(row.original)
 
         // SP-579 : le rebond prime sur l'invitation en attente. C'en est la
         // cause, et il appelle une action differente : corriger l'adresse
         // plutot que relancer vers la meme.
-        if (isActive && bounce) {
+        if (access === 'bounced' && bounce) {
           const permanent = bounce.kind !== 'TRANSIENT'
 
           return (
@@ -305,7 +304,40 @@ export function createEmployeeColumns(
           )
         }
 
-        if (isActive && invitationPending) {
+        // SP-629 : sans compte, l'employe figure dans les plannings sans
+        // jamais les voir. Le badge mene a sa fiche, ou renseigner son email
+        // lui envoie l'invitation.
+        if (access === 'no-access') {
+          const title =
+            "Sans compte, ce collaborateur ne voit pas ses plannings. Renseignez son email pour l'inviter."
+          if (isImpersonating) {
+            return (
+              <Badge variant="outline" title={title}>
+                Sans accès
+              </Badge>
+            )
+          }
+          return (
+            <Link
+              href={`/app/dashboard/employees/${row.original.id}/edit`}
+              title={title}
+              aria-label={`Inviter ${row.original.firstName} ${row.original.lastName} : sans compte, ne voit pas ses plannings`}
+              className="inline-flex min-h-11 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Badge
+                variant="outline"
+                className="border-dashed border-muted-foreground text-muted-foreground hover:bg-muted"
+              >
+                Sans accès · Inviter
+              </Badge>
+            </Link>
+          )
+        }
+
+        // SP-578 : une invitation jamais activee se voit ici. Sans ce badge,
+        // un responsable croit son collaborateur operationnel alors que
+        // celui-ci n'a jamais pu se connecter, et le lien expire en 48 h.
+        if (access === 'invitation-pending') {
           return (
             <Badge
               variant="outline"

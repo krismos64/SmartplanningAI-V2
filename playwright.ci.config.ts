@@ -60,6 +60,9 @@ export default defineConfig({
     'crud/teams.spec.ts',
     // SP-613 : creer un employe depuis une equipe ramene a ses membres
     'crud/creer-employe-depuis-equipe.spec.ts',
+    // SP-629 : un employe sans email figurait dans les plannings sans les
+    // voir, signale nulle part, et ne pouvait plus etre invite ensuite
+    'crud/inviter-employe-sans-acces.spec.ts',
     'crud/companies.spec.ts',
 
     // 🟡 IMPORTANT : Workflow congés (création + validation manager)

@@ -25,6 +25,8 @@ export interface EmployeeOption {
   teamId?: string | null
   /** SP-615 : contrat hebdomadaire, pour avertir d'un dépassement */
   weeklyHours?: number
+  /** SP-629 : sans compte, l'employé ne verra pas le créneau */
+  hasAccess?: boolean
 }
 
 export interface TeamOption {
@@ -77,6 +79,7 @@ export function useShiftFormData(): ShiftFormData {
             lastName: emp.lastName,
             teamId: emp.teamId ?? null,
             weeklyHours: emp.weeklyHours,
+            hasAccess: emp.hasAccess,
           }))
         )
       } else if (!employeesResult.success) {

@@ -1,5 +1,7 @@
 /**
  * Tests unitaires pour OnboardingChecklist
+ *
+ * @ticket SP-629
  */
 
 import { describe, it, expect } from 'vitest'
@@ -10,7 +12,7 @@ import { OnboardingChecklist } from '../OnboardingChecklist'
 describe('OnboardingChecklist', () => {
   it('renders nothing when all steps are done', () => {
     const { container } = render(
-      <OnboardingChecklist hasTeam hasEmployee hasSchedule hasCompleteProfile />
+      <OnboardingChecklist hasTeam hasEmployee hasSchedule hasSharedPlanning />
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -22,7 +24,7 @@ describe('OnboardingChecklist', () => {
         hasTeam={false}
         hasEmployee={false}
         hasSchedule={false}
-        hasCompleteProfile={false}
+        hasSharedPlanning={false}
       />
     )
 
@@ -35,12 +37,12 @@ describe('OnboardingChecklist', () => {
         hasTeam
         hasEmployee
         hasSchedule={false}
-        hasCompleteProfile={false}
+        hasSharedPlanning={false}
       />
     )
 
     expect(screen.getByText('2/4 étapes complétées')).toBeInTheDocument()
-    expect(screen.getByText('Créer votre premier planning')).toBeInTheDocument()
+    expect(screen.getByText('Publier votre premier planning')).toBeInTheDocument()
   })
 
   /**
@@ -55,7 +57,7 @@ describe('OnboardingChecklist', () => {
         hasTeam={false}
         hasEmployee={false}
         hasSchedule={false}
-        hasCompleteProfile={false}
+        hasSharedPlanning={false}
       />
     )
 
@@ -66,20 +68,41 @@ describe('OnboardingChecklist', () => {
     ).toBeInTheDocument()
   })
 
-  it('offers a profile completion step linking to the profile page', () => {
+  /**
+   * Sans cette étape, un dirigeant dont aucun employé n'a d'accès voyait
+   * « 3/4 » et une seule étape restante, la photo de profil : il croyait la
+   * configuration finie alors que personne ne voyait son planning (SP-629).
+   */
+  it('keeps the checklist open until the planning is shared with the team', () => {
     render(
       <OnboardingChecklist
         hasTeam
         hasEmployee
         hasSchedule
-        hasCompleteProfile={false}
+        hasSharedPlanning={false}
       />
     )
 
-    expect(screen.getByText('Compléter votre profil')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Compléter' })).toHaveAttribute(
+    expect(screen.getByText('3/4 étapes complétées')).toBeInTheDocument()
+    expect(
+      screen.getByText('Partager le planning avec votre équipe')
+    ).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Inviter' })).toHaveAttribute(
       'href',
-      '/app/profile'
+      '/app/dashboard/employees'
     )
+  })
+
+  it('no longer counts the profile among the setup steps', () => {
+    render(
+      <OnboardingChecklist
+        hasTeam={false}
+        hasEmployee={false}
+        hasSchedule={false}
+        hasSharedPlanning={false}
+      />
+    )
+
+    expect(screen.queryByText('Compléter votre profil')).not.toBeInTheDocument()
   })
 })

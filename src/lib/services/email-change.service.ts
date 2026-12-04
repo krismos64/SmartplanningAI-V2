@@ -13,11 +13,19 @@
  *    cette double confirmation, un responsable pourrait rediriger un compte
  *    vers une adresse qu'il contrôle et prendre la main dessus.
  *
+ * 3. Aucun compte encore (SP-629) : l'employé a été créé sans email. Renseigner
+ *    son adresse crée son compte et lui envoie l'invitation, comme à la
+ *    création. Avant, seule la fiche changeait : le responsable voyait
+ *    « Employé modifié avec succès » et personne n'était invité.
+ *
  * Ce fichier n'a PAS de directive 'use server' : il est importé depuis des
  * Server Actions et doit rester une bibliothèque de fonctions ordinaires.
  */
 
+import crypto from 'crypto'
+
 import { prisma } from '@/lib/prisma'
+import { hashPassword } from '@/lib/password'
 import { sendInvitationEmail } from '@/lib/email/templates/invitation'
 import {
   sendEmailChangeAlertEmail,
@@ -42,8 +50,10 @@ const ROLE_LABELS: Record<string, string> = {
 }
 
 export type EmailChangeOutcome =
-  /** Aucun compte User rattaché : seul l'email professionnel a changé */
+  /** Aucun compte et aucune invitation possible (employé désactivé) */
   | { kind: 'NO_ACCOUNT' }
+  /** Aucun compte jusqu'ici : compte créé, première invitation envoyée */
+  | { kind: 'INVITED'; newEmail: string }
   /** Compte non activé : adresse remplacée, invitation renvoyée */
   | { kind: 'REINVITED'; newEmail: string }
   /** Compte activé : en attente du clic sur le lien de confirmation */
@@ -60,6 +70,10 @@ export type EmailChangeResult =
 export function describeEmailChangeOutcome(
   outcome: EmailChangeOutcome
 ): string | null {
+  if (outcome.kind === 'INVITED') {
+    return `Une invitation a été envoyée à ${outcome.newEmail}. Le collaborateur pourra consulter ses plannings une fois son compte activé.`
+  }
+
   if (outcome.kind === 'REINVITED') {
     return `Une nouvelle invitation a été envoyée à ${outcome.newEmail}. L'ancienne adresse ne permet plus d'activer le compte.`
   }
@@ -134,9 +148,9 @@ export async function requestEmployeeEmailChange(
     return { success: false, error: 'Employé non trouvé' }
   }
 
-  // Employé sans compte de connexion : rien à propager
+  // Employé sans compte de connexion : première invitation (SP-629)
   if (!employee.user) {
-    return { success: true, outcome: { kind: 'NO_ACCOUNT' } }
+    return inviteEmployeeWithoutAccount(employeeId, normalizedEmail)
   }
 
   const { user } = employee
@@ -344,4 +358,141 @@ export async function confirmEmailChange(
   ])
 
   return { success: true, newEmail: parsed.newEmail }
+}
+
+/** Erreur interne : la fiche a reçu un compte entre la lecture et l'écriture */
+class EmployeeAlreadyLinkedError extends Error {}
+
+/**
+ * Crée le compte d'un employé qui n'en a pas et lui envoie l'invitation.
+ *
+ * Même effet que `createEmployee` avec un email : un `User` non vérifié, la
+ * fiche liée à lui, un token `activate:{userId}` de 48 h. Le rôle est
+ * toujours EMPLOYEE : un rôle supérieur se donne par la gestion des rôles, pas
+ * par la saisie d'une adresse.
+ *
+ * Mesure du 4 décembre 2026 : 25 fiches sans compte sur les essais depuis
+ * août, aucune invitée, faute de chemin pour le faire après la création.
+ *
+ * @ticket SP-629
+ */
+export async function inviteEmployeeWithoutAccount(
+  employeeId: string,
+  email: string
+): Promise<EmailChangeResult> {
+  const normalizedEmail = email.toLowerCase().trim()
+
+  const employee = await prisma.employee.findUnique({
+    where: { id: employeeId },
+    select: {
+      firstName: true,
+      lastName: true,
+      companyId: true,
+      isActive: true,
+      userId: true,
+      company: { select: { name: true } },
+    },
+  })
+
+  if (!employee) {
+    return { success: false, error: 'Employé non trouvé' }
+  }
+
+  // Un employé désactivé n'apparaît plus dans les plannings : rien à lui ouvrir
+  if (!employee.isActive) {
+    return { success: true, outcome: { kind: 'NO_ACCOUNT' } }
+  }
+
+  if (employee.userId) {
+    return { success: false, error: 'Ce collaborateur a déjà un compte' }
+  }
+
+  const emailTaken = await prisma.user.findUnique({
+    where: { email: normalizedEmail },
+    select: { id: true },
+  })
+  if (emailTaken) {
+    return { success: false, error: 'Cet email est déjà associé à un compte' }
+  }
+
+  const placeholderPassword = await hashPassword(crypto.randomUUID())
+  const token = crypto.randomUUID()
+  const expires = new Date(Date.now() + TOKEN_TTL_MS)
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          email: normalizedEmail,
+          name: `${employee.firstName} ${employee.lastName}`,
+          password: placeholderPassword,
+          role: 'EMPLOYEE',
+          companyId: employee.companyId,
+          isActive: true,
+          isEmailVerified: false,
+        },
+      })
+
+      // Ne lie que si la fiche n'a toujours pas de compte : deux
+      // enregistrements simultanés ne créent pas deux comptes pour elle
+      const linked = await tx.employee.updateMany({
+        where: { id: employeeId, userId: null },
+        data: { userId: newUser.id, email: normalizedEmail },
+      })
+      if (linked.count !== 1) {
+        throw new EmployeeAlreadyLinkedError()
+      }
+
+      await tx.verificationToken.create({
+        data: {
+          identifier: `${ACTIVATION_IDENTIFIER_PREFIX}${newUser.id}`,
+          token,
+          expires,
+        },
+      })
+    })
+  } catch (error) {
+    if (error instanceof EmployeeAlreadyLinkedError) {
+      return { success: false, error: 'Ce collaborateur a déjà un compte' }
+    }
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? error.code
+        : undefined
+    // Course sur l'unicité de l'adresse, entre la vérification et l'écriture
+    if (code === 'P2002') {
+      return {
+        success: false,
+        error: 'Cet email est déjà associé à un compte',
+      }
+    }
+    // Deux enregistrements simultanés de la même fiche : les transactions
+    // tournent en Serializable, Postgres en annule une. Mesuré sur base
+    // réelle, l'appel perdant rendait « Erreur de base de données » alors que
+    // sa fiche était enregistrée.
+    if (code === 'P2034') {
+      return {
+        success: false,
+        error:
+          'cette fiche a été modifiée au même moment. Rechargez la page pour vérifier son adresse',
+      }
+    }
+    throw error
+  }
+
+  sendInvitationEmail({
+    firstName: employee.firstName,
+    email: normalizedEmail,
+    token,
+    companyName: employee.company?.name || 'SmartPlanning',
+    roleName: 'Employé',
+    companyId: employee.companyId,
+  }).catch((err) => {
+    console.error('[inviteEmployeeWithoutAccount] Invitation email failed:', err)
+  })
+
+  return {
+    success: true,
+    outcome: { kind: 'INVITED', newEmail: normalizedEmail },
+  }
 }

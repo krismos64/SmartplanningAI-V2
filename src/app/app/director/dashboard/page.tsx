@@ -13,6 +13,8 @@ import { hasRequiredRole } from '@/lib/permissions'
 import {
   getDirectorStats,
   countEmployeesBesidesUser,
+  countEmployeesWithAccess,
+  countConfirmedSchedules,
 } from '@/lib/services/dashboard'
 import { getEffectiveSessionData } from '@/lib/impersonation'
 import { parseUserPreferences } from '@/lib/utils/preferences'
@@ -169,10 +171,9 @@ export default async function DirectorDashboardPage() {
 
   const stats = statsResult.data
 
-  // Checklist de demarrage : au moins un planning a-t-il ete cree ?
-  const scheduleCount = await prisma.schedule.count({
-    where: { companyId: user.company.id },
-  })
+  // Checklist de demarrage : un brouillon, invisible des employes, ne coche
+  // pas l'etape planning (SP-629)
+  const confirmedScheduleCount = await countConfirmedSchedules(user.company.id)
 
   // Etape « employes » : la fiche du dirigeant, creee a l'inscription, ne
   // compte pas comme une equipe saisie (SP-625)
@@ -181,9 +182,11 @@ export default async function DirectorDashboardPage() {
     user.id
   )
 
-  // Etape « profil » : photo, poste et date d'embauche renseignes
-  const hasCompleteProfile = Boolean(
-    user.image && user.employee?.jobTitle && user.employee?.hireDate
+  // Etape « partager » : au moins un employe peut voir son planning, compte
+  // actif ou invitation en attente (SP-629)
+  const employeesWithAccessCount = await countEmployeesWithAccess(
+    user.company.id,
+    user.id
   )
 
   // Recuperer les 5 derniers conges en attente pour la liste
@@ -250,8 +253,8 @@ export default async function DirectorDashboardPage() {
       <OnboardingChecklist
         hasTeam={stats.totalTeams > 0}
         hasEmployee={otherEmployeeCount > 0}
-        hasSchedule={scheduleCount > 0}
-        hasCompleteProfile={hasCompleteProfile}
+        hasSchedule={confirmedScheduleCount > 0}
+        hasSharedPlanning={employeesWithAccessCount > 0}
       />
 
       {/* Grille de 6 KPIs */}
