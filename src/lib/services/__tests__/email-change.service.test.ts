@@ -184,8 +184,17 @@ describe('requestEmployeeEmailChange', () => {
     expect(mockSendInvitation).not.toHaveBeenCalled()
   })
 
-  it("n'envoie rien pour un employé sans compte de connexion", async () => {
-    mockEmployeeFindUnique.mockResolvedValue(mockEmployee(null))
+  /**
+   * Un employé actif sans compte reçoit désormais son invitation (SP-629),
+   * prouvé sur base réelle dans `__tests__/integration/employee-invitation`.
+   * Seul l'employé désactivé reste sans suite.
+   */
+  it("n'envoie rien pour un employé désactivé sans compte de connexion", async () => {
+    mockEmployeeFindUnique.mockResolvedValue({
+      ...mockEmployee(null),
+      isActive: false,
+      userId: null,
+    })
 
     const result = await requestEmployeeEmailChange(EMPLOYEE_ID, NEW_EMAIL)
 

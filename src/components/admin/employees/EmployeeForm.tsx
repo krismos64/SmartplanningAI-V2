@@ -324,7 +324,10 @@ export function EmployeeForm({
             result as UpdateEmployeeResult & { success: true }
           ).emailChange
           if (result.success && emailChange) {
-            toast.info(emailChange.message, { duration: 10000 })
+            // SP-629 : une invitation refusée ne doit pas passer pour une info
+            const notify =
+              emailChange.kind === 'NOT_INVITED' ? toast.warning : toast.info
+            notify(emailChange.message, { duration: 10000 })
           }
         })
     } else {
