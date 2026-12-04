@@ -1564,6 +1564,8 @@ export async function getEmployeesForSelect(): Promise<
       image?: string | null
       /** Equipe de rattachement, pour filtrer les lignes de la grille (SP-601) */
       teamId?: string | null
+      /** Compte de connexion lie : sans lui, l'employe ne voit pas ses plannings (SP-629) */
+      hasAccess: boolean
     }[]
   >
 > {
@@ -1611,6 +1613,7 @@ export async function getEmployeesForSelect(): Promise<
         lastName: true,
         weeklyHours: true,
         teamId: true,
+        userId: true,
         user: {
           select: {
             image: true,
@@ -1628,6 +1631,7 @@ export async function getEmployeesForSelect(): Promise<
       weeklyHours: emp.weeklyHours,
       teamId: emp.teamId,
       image: emp.user?.image ?? null,
+      hasAccess: emp.userId !== null,
     }))
 
     return {

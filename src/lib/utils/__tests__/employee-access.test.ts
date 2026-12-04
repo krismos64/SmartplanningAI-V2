@@ -9,7 +9,10 @@
 
 import { describe, it, expect } from 'vitest'
 
-import { getEmployeeAccessStatus } from '../employee-access'
+import {
+  getEmployeeAccessStatus,
+  selectedWithoutAccess,
+} from '../employee-access'
 
 const verified = { isEmailVerified: true }
 const notVerified = { isEmailVerified: false }
@@ -52,7 +55,34 @@ describe('getEmployeeAccessStatus', () => {
       'inactive'
     )
     expect(
-      getEmployeeAccessStatus({ isActive: false, user: null, lastBounce: bounce })
+      getEmployeeAccessStatus({
+        isActive: false,
+        user: null,
+        lastBounce: bounce,
+      })
     ).toBe('inactive')
+  })
+})
+
+describe('selectedWithoutAccess', () => {
+  const employees = [
+    { id: 'a', hasAccess: true },
+    { id: 'b', hasAccess: false },
+    { id: 'c', hasAccess: false },
+    { id: 'd' },
+  ]
+
+  it('ne retient que les employés sélectionnés sans compte', () => {
+    expect(selectedWithoutAccess(['a', 'b'], employees)).toEqual([
+      { id: 'b', hasAccess: false },
+    ])
+  })
+
+  it("ne signale pas un employé sans compte qui n'est pas sélectionné", () => {
+    expect(selectedWithoutAccess(['a'], employees)).toEqual([])
+  })
+
+  it("ne signale rien quand l'accès est inconnu", () => {
+    expect(selectedWithoutAccess(['d'], employees)).toEqual([])
   })
 })

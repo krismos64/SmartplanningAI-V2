@@ -40,3 +40,18 @@ export function getEmployeeAccessStatus(
   if (employee.user.isEmailVerified === false) return 'invitation-pending'
   return 'active'
 }
+
+/**
+ * Employés sélectionnés pour un créneau qui ne le verront pas, faute de
+ * compte. `hasAccess` absent : on ne sait pas, on ne signale rien.
+ *
+ * @ticket SP-629
+ */
+export function selectedWithoutAccess<
+  T extends { id: string; hasAccess?: boolean },
+>(selectedIds: readonly string[], employees: readonly T[]): T[] {
+  const selected = new Set(selectedIds)
+  return employees.filter(
+    (employee) => selected.has(employee.id) && employee.hasAccess === false
+  )
+}

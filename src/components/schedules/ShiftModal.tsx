@@ -10,6 +10,7 @@
 
 'use client'
 
+import Link from 'next/link'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -74,6 +75,7 @@ import {
 } from '@/lib/actions/schedules'
 import type { ScheduleWithRelations } from '@/lib/actions/schedules'
 import { useShiftFormData, type EmployeeOption } from './useShiftFormData'
+import { selectedWithoutAccess } from '@/lib/utils/employee-access'
 import { RecurrenceConfig } from './RecurrenceConfig'
 import { ConflictAlert } from './ConflictAlert'
 import {
@@ -285,6 +287,7 @@ export function ShiftModal({
   const watchedStartTime = watch('startTime')
   const watchedEndTime = watch('endTime')
   const watchedType = watch('type')
+  const watchedStatus = watch('status')
 
   // Si type REST, forcer les horaires journée entière
   const isRestType = watchedType === 'REST'
@@ -579,6 +582,16 @@ export function ShiftModal({
     }
   }
 
+  // SP-629 : un créneau confirmé pour un employé sans compte ne lui parvient
+  // jamais. Le dirigeant le découvrait seulement si l'employé s'en plaignait.
+  const employeesWithoutAccess = useMemo(
+    () =>
+      mode === 'create' && watchedStatus === 'CONFIRMED'
+        ? selectedWithoutAccess(selectedEmployeeIds ?? [], employees)
+        : [],
+    [mode, watchedStatus, selectedEmployeeIds, employees]
+  )
+
   // Récupérer les infos d'un employé par ID
   const getEmployeeInfo = (id: string): EmployeeOption | undefined =>
     employees.find((e) => e.id === id)
@@ -763,6 +776,38 @@ export function ShiftModal({
                 <p className="text-sm text-destructive">
                   {errors.employeeIds.message}
                 </p>
+              )}
+
+              {employeesWithoutAccess.length > 0 && (
+                <Alert data-testid="shift-no-access-alert">
+                  <AlertTriangle className="h-4 w-4" />
+                  <AlertTitle>
+                    {employeesWithoutAccess.length === 1
+                      ? `${employeesWithoutAccess[0]?.firstName} ne verra pas ce créneau`
+                      : `${employeesWithoutAccess.length} employés ne verront pas ce créneau`}
+                  </AlertTitle>
+                  <AlertDescription>
+                    <p>
+                      Sans compte, un employé ne consulte pas ses plannings.
+                      Renseignez son email pour lui envoyer une invitation :
+                    </p>
+                    <ul className="mt-1 flex flex-wrap gap-x-3">
+                      {employeesWithoutAccess.map((emp) => (
+                        <li key={emp.id}>
+                          <Link
+                            href={`/app/dashboard/employees/${emp.id}/edit`}
+                            target="_blank"
+                            rel="noopener"
+                            className="inline-flex min-h-11 items-center font-medium underline underline-offset-2"
+                          >
+                            Inviter {emp.firstName} {emp.lastName}
+                            <span className="sr-only"> (nouvel onglet)</span>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </AlertDescription>
+                </Alert>
               )}
             </div>
           )}
