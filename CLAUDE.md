@@ -107,6 +107,13 @@ récente en début de session** donne l'état du projet plus vite que Jira.
   sièges facturés, et les tarifs le disent (SP-626). La checklist de démarrage
   juge l'étape employés **hors** cette fiche, par `countEmployeesBesidesUser`
   (SP-625). Un `NOT: { userId }` y exclurait les employés sans compte
+- Accès d'un employé (SP-629) : un employé « a accès » quand sa fiche porte
+  un `userId`, invitation en attente comprise. Sans compte, il figure dans
+  les plannings sans les voir. Enregistrer l'email d'un employé actif sans
+  compte crée le compte et l'invite (`inviteEmployeeWithoutAccount`), y compris
+  pour une adresse saisie avant. Le statut affiché passe par
+  `getEmployeeAccessStatus`, l'étape « Partager » de la checklist par
+  `countEmployeesWithAccess`, hors fiche du dirigeant
 - Réglages entreprise utiles à la saisie (pause déjeuner, jours d'ouverture) :
   `getCompanyPlanningSettings`, lisible par le manager. `getCompanySettings` est
   réservé au dirigeant

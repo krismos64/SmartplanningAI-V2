@@ -190,24 +190,24 @@ Voir [`docs/database-architecture.md`](docs/database-architecture.md) pour le de
 
 | Type        | Framework  | Fichiers | Tests     |
 | ----------- | ---------- | -------- | --------- |
-| Unitaires   | Vitest     | 231      | 3 632     |
-| Base réelle | Vitest     | 2        | 11        |
-| E2E         | Playwright | 28       | 275       |
-| **Total**   |            | **261**  | **3 918** |
+| Unitaires   | Vitest     | 232      | 3 644     |
+| Base réelle | Vitest     | 4        | 24        |
+| E2E         | Playwright | 29       | 276       |
+| **Total**   |            | **265**  | **3 944** |
 
-Compteurs mesurés le 18 novembre 2026, par `npm run test`,
+Compteurs mesurés le 4 décembre 2026, par `npm run test`,
 `npm run test:integration` et `npx playwright test --list`. Ils se periment a chaque sprint : les remesurer
 plutot que les recopier.
 
 **La couverture est un garde-fou bloquant depuis SP-592**, et pas seulement une
 commande d'information. `vitest.config.ts` porte des seuils mesures (lines 50,
-branches 73, functions 73, statements 50, pour un réel à 54,27 % de lignes et 76,66 % de branches le 18 novembre 2026) et la CI lance
+branches 73, functions 73, statements 50, pour un réel à 54,19 % de lignes et 76,69 % de branches le 4 décembre 2026) et la CI lance
 `npm run test:coverage` : elle rougit si la couverture baisse, meme quand tous
 les tests passent. Le perimetre mesure inclut `src/lib/`, `src/hooks/` et
 `src/lib/validations/`, et exclut les pages et layouts, couverts par les E2E.
 Relever un seuil demande de mesurer d'abord, jamais de viser un chiffre rond.
 
-La CI exécute une whitelist E2E (14 specs, 143 tests) ; la suite complète (28 specs, 275 tests) tourne en nightly. `testMatch` de `playwright.ci.config.ts` etant une liste explicite, un spec renomme ou supprime disparait silencieusement de la CI : verifier cette liste apres chaque ajout ou suppression.
+La CI exécute une whitelist E2E (15 specs, 144 tests) ; la suite complète (29 specs, 276 tests) tourne en nightly. `testMatch` de `playwright.ci.config.ts` etant une liste explicite, un spec renomme ou supprime disparait silencieusement de la CI : verifier cette liste apres chaque ajout ou suppression.
 
 **Les specs publiques ne sont pas dans la whitelist CI.** Les 26 tests de
 `e2e/specs/landing/`, dont 11 audits axe-core, ne tournent donc qu'en nightly
