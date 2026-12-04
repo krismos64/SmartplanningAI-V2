@@ -190,10 +190,10 @@ Voir [`docs/database-architecture.md`](docs/database-architecture.md) pour le de
 
 | Type        | Framework  | Fichiers | Tests     |
 | ----------- | ---------- | -------- | --------- |
-| Unitaires   | Vitest     | 230      | 3 626     |
+| Unitaires   | Vitest     | 231      | 3 632     |
 | Base réelle | Vitest     | 2        | 11        |
 | E2E         | Playwright | 28       | 275       |
-| **Total**   |            | **260**  | **3 912** |
+| **Total**   |            | **261**  | **3 918** |
 
 Compteurs mesurés le 18 novembre 2026, par `npm run test`,
 `npm run test:integration` et `npx playwright test --list`. Ils se periment a chaque sprint : les remesurer
